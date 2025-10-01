@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>RANDOM REFER — Earn Smartly With Referrals</title>
+
+  <!-- Firebase v10 modular (ES modules) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, query, where, doc, getDoc, updateDoc, onSnapshot, orderBy, serverTimestamp, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // Make firestore functions available globally for the rest of the inline script
+    window.__firebase = { initializeApp, getFirestore, collection, addDoc, getDocs, query, where, doc, getDoc, updateDoc, onSnapshot, orderBy, serverTimestamp, limit };
+  </script>
+
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{
+      --bg:#f3f6fb;
+      --card:#ffffff;
+      --nav-gradient: linear-gradient(90deg,#2e6cff,#6b3bd4);
+      --accent:#2e6cff;
+      --accent-dark:#234db8;
+      --muted:#6b7280;
+      --success:#27ae60;
+      --danger:#e74c3c;
+      --glass: rgba(255,255,255,0.85);
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: var(--bg);
+      color:#0f172a;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    /* Splash */
+    #splash {
+      position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+      background: linear-gradient(135deg,#1f4fe6 0%, #6b3bd4 100%);
+      color:white; z-index:1000; flex-direction:column; gap:8px;
+      transition:opacity .6s ease, transform .6s ease;
+    }
+    #splash.hidden { opacity:0; pointer-events:none; transform:scale(.98) }
+
+    .splash-title { font-size:40px; font-weight:800; letter-spacing:1px; }
+    .splash-tag { font-size:14px; opacity:0.9; }
+
+    /* Container */
+    .app {
+      max-width:1100px;
+      margin:28px auto;
+      padding:20px;
+    }
+
+    /* Top nav */
+    header {
+      display:flex; align-items:center; justify-content:space-between;
+      background:var(--nav-gradient);
+      color:white; padding:14px 20px; border-radius:12px;
+      box-shadow: 0 8px 24px rgba(43, 46, 76, 0.18);
+    }
+    .brand { display:flex; align-items:center; gap:12px; font-weight:700; }
+    .logo {
+      width:42px; height:42px; background:rgba(255,255,255,0.15); border-radius:10px; display:flex; align-items:center; justify-content:center;
+      font-weight:800; font-size:18px;
+    }
+    nav { display:flex; gap:10px; align-items:center; }
+    .tab {
+      padding:8px 12px; color:rgba(255,255,255,0.9); border-radius:8px; cursor:pointer; font-weight:600;
+      transition: all .18s ease;
+    }
+    .tab:hover { transform:translateY(-2px); opacity:0.95; }
+    .tab.active { background: rgba(255,255,255,0.12); box-shadow: inset 0 -3px 0 0 rgba(255,255,255,0.12) }
+
+    /* Layout */
+    .grid { display:grid; gap:18px; margin-top:18px; grid-template-columns: 1fr 360px; }
+    .main-card { background:var(--card); padding:18px; border-radius:12px; box-shadow:0 6px 18px rgba(15,23,42,0.06); }
+
+    /* small column */
+    .side { display:flex; flex-direction:column; gap:12px; }
+
+    /* cards */
+    .card { background:var(--card); padding:14px; border-radius:10px; box-shadow:0 4px 12px rgba(15,23,42,0.05); }
+
+    .balance-large { font-size:26px; font-weight:800; color:var(--success); }
+    .muted { color:var(--muted); font-size:13px; }
+
+    input, select, textarea {
+      width:100%; padding:10px; border-radius:8px; border:1px solid #e6e9f2; outline:none; font-size:14px;
+    }
+    button {
+      padding:10px 14px; background:var(--accent); color:white; border:none; font-weight:700; border-radius:8px; cursor:pointer;
+    }
+    button.secondary { background:white; color:var(--accent); border:1px solid #e8eefc; font-weight:700; }
+    button.warn { background:var(--danger); }
+    button.small { padding:6px 8px; font-size:13px; }
+
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { padding:8px 10px; border-bottom:1px solid #f1f5f9; text-align:left; }
+    th { color:#0b1220; font-weight:700; background:transparent; font-size:13px; }
+    .badge { padding:6px 8px; border-radius:8px; color:white; font-weight:700; font-size:12px; display:inline-block; }
+    .credit { background:var(--success); }
+    .debit { background:var(--danger); }
+
+    .top-row { display:flex; gap:16px; justify-content:space-between; align-items:center; flex-wrap:wrap; }
+    .small { font-size:12px; color:var(--muted) }
+
+    /* login area */
+    .auth-wrap { display:flex; gap:20px; align-items:stretch; }
+    .auth-left { flex:1; }
+    .auth-right { width:360px; }
+
+    /* responsive */
+    @media (max-width:980px){
+      .grid{ grid-template-columns: 1fr; }
+      .side{ order:2 }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- SPLASH -->
+  <div id="splash">
+    <div class="splash-title">RANDOM REFER</div>
+    <div class="splash-tag">Earn Smartly With Referrals</div>
+  </div>
+
+  <div class="app" id="appRoot" style="display:none;">
+    <header>
+      <div class="brand">
+        <div class="logo">RR</div>
+        <div>
+          <div style="font-size:18px">RANDOM REFER</div>
+          <div class="small">Earn Smartly With Referrals</div>
+        </div>
+      </div>
+
+      <nav id="navTabs" style="gap:14px;">
+        <div class="tab active" data-view="profileView">Profile</div>
+        <div class="tab" data-view="transactionsView">Transactions</div>
+        <div class="tab" data-view="referralsView">Referrals</div>
+        <div class="tab" data-view="leaderboardView">Leaderboards</div>
+        <div class="tab" data-view="adminView" id="adminTab" style="display:none">Admin</div>
+      </nav>
+    </header>
+
+    <!-- MAIN AREA -->
+    <div class="grid">
+      <div class="main-card">
+        <!-- LOGIN / REGISTER (shown when not logged in) -->
+        <div id="authSection">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h2 style="margin:0">Welcome</h2>
+            <div class="small">Sign in or create an account to start</div>
+          </div>
+
+          <div class="auth-wrap">
+            <div class="auth-left card">
+              <h3>Register</h3>
+              <div class="muted">Create account (referral code optional)</div>
+              <div style="height:12px"></div>
+              <input id="regName" placeholder="Name" />
+              <div style="height:8px"></div>
+              <input id="regNumber" placeholder="Phone Number" />
+              <div style="height:8px"></div>
+              <input id="regPass" type="password" placeholder="Password" />
+              <div style="height:8px"></div>
+              <input id="regReferral" placeholder="Referral Code (optional)" />
+              <div style="height:12px"></div>
+              <button onclick="register()">Create Account</button>
+            </div>
+
+            <div class="auth-right card">
+              <h3>Login</h3>
+              <div class="muted">Use your NAME and PASSWORD</div>
+              <div style="height:12px"></div>
+              <input id="loginName" placeholder="Name" />
+              <div style="height:8px"></div>
+              <input id="loginPass" type="password" placeholder="Password" />
+              <div style="height:12px"></div>
+              <button onclick="login()">Login</button>
+              <div style="height:8px"></div>
+              <div style="font-size:12px; color:var(--muted)">Admin account: <b>GODSENT</b> / <b>ADMIN GODSENT</b></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PROFILE VIEW -->
+        <div id="profileView" style="display:none;">
+          <div class="top-row" style="margin-bottom:12px;">
+            <div>
+              <h2 id="userGreeting">Hello, —</h2>
+              <div class="small">Welcome back to Random Refer</div>
+            </div>
+            <div style="text-align:right">
+              <div class="small">Account Balance</div>
+              <div class="balance-large" id="balanceLarge">₦0.00</div>
+            </div>
+          </div>
+
+          <div style="display:grid; gap:12px;">
+            <div class="card">
+              <h3>Profile</h3>
+              <p><strong>Name:</strong> <span id="profileNameText">—</span></p>
+              <p><strong>Number:</strong> <span id="profileNumberText">—</span></p>
+              <p><strong>Join Date:</strong> <span id="profileJoinText">—</span></p>
+            </div>
+
+            <div class="card">
+              <h3>Referrals</h3>
+              <p><strong>Your Referral Code:</strong> <span id="yourRefCode">—</span></p>
+              <p><strong>Referrals Count:</strong> <span id="yourRefCount">0</span></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- TRANSACTIONS VIEW -->
+        <div id="transactionsView" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2>Transactions</h2>
+            <div class="small">All credit/debit operations recorded professionally</div>
+          </div>
+
+          <div class="card" style="margin-top:12px;">
+            <table>
+              <thead><tr><th>Date/Time</th><th>Type</th><th>Amount</th><th>Balance After</th></tr></thead>
+              <tbody id="txTable"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- REFERRALS VIEW -->
+        <div id="referralsView" style="display:none;">
+          <h2>Referrals</h2>
+          <div class="card">
+            <p><strong>Your code:</strong> <span id="refCodeDisplay">—</span></p>
+            <p><strong>Referrals:</strong> <span id="refCountDisplay">0</span></p>
+            <div style="height:8px"></div>
+            <div class="muted">Share your code with friends. Admin will credit rewards manually.</div>
+          </div>
+        </div>
+
+        <!-- LEADERBOARD VIEW -->
+        <div id="leaderboardView" style="display:none;">
+          <h2>Leaderboards</h2>
+          <div style="display:flex; gap:14px; flex-wrap:wrap;">
+            <div class="card" style="flex:1">
+              <h3>Top 5 Earners</h3>
+              <table>
+                <thead><tr><th>Rank</th><th>Name</th><th>Balance</th></tr></thead>
+                <tbody id="leaderEarners"></tbody>
+              </table>
+            </div>
+
+            <div class="card" style="width:360px;">
+              <h3>Top 5 Referrers</h3>
+              <table>
+                <thead><tr><th>Rank</th><th>Name</th><th>Referrals</th></tr></thead>
+                <tbody id="leaderReferrers"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ADMIN VIEW -->
+        <div id="adminView" style="display:none;">
+          <h2>Admin Console</h2>
+          <div class="card" style="margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div class="small">Total Money Distributed</div>
+                <div style="font-weight:800; font-size:18px" id="totalDistributed">₦0.00</div>
+              </div>
+              <div class="small">You are logged in as <b>GODSENT</b></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Users</h3>
+            <table>
+              <thead><tr><th>Name</th><th>Number</th><th>Balance</th><th>Ref Code</th><th>Referred By</th><th>Refs</th><th colspan="2">Actions</th></tr></thead>
+              <tbody id="adminUserTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIDE PANEL -->
+      <div class="side">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div class="small">Logged in as</div>
+              <div id="sideName" style="font-weight:800">Guest</div>
+              <div class="small" id="sideRole">Visitor</div>
+            </div>
+            <div style="text-align:right">
+              <div class="small">Balance</div>
+              <div id="sideBalance" style="font-weight:800">₦0.00</div>
+            </div>
+          </div>
+          <div style="height:12px"></div>
+          <div id="authControls">
+            <button onclick="logout()" style="display:none;" id="logoutBtn">Logout</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>Quick Stats</h4>
+          <p class="small">Referral Code: <span id="quickRef">—</span></p>
+          <p class="small">Referrals: <span id="quickRefs">0</span></p>
+        </div>
+
+        <div class="card" id="inviteCard" style="display:none">
+          <h4>Invite</h4>
+          <p class="small">Share your code with friends</p>
+          <input readonly id="inviteInput" />
+          <div style="height:8px"></div>
+          <button onclick="copyInvite()">Copy Code</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+  // ---------- Firebase modular imports (already injected in window.__firebase earlier) ----------
+  const { initializeApp, getFirestore, collection, addDoc, getDocs, query, where, doc, getDoc, updateDoc, onSnapshot, orderBy, serverTimestamp, limit } = window.__firebase;
+
+  // ---------- Your provided Firebase config (modular) ----------
+  const firebaseConfig = {
+    apiKey: "AIzaSyCTHzW_H6NGje1eabCVxpzjC_HBfO2yrSA",
+    authDomain: "genetic-ai.firebaseapp.com",
+    projectId: "genetic-ai",
+    storageBucket: "genetic-ai.firebasestorage.app",
+    messagingSenderId: "470283209918",
+    appId: "1:470283209918:web:80f6043ab283713fb362ef",
+    measurementId: "G-JB4LBKFF14"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // ---------- Helpers ----------
+  const el = id => document.getElementById(id);
+  const currency = (n) => {
+    if (n === undefined || n === null) n = 0;
+    return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 }).format(n);
+  };
+
+  function genCode(name){
+    const clean = (name || "USER").replace(/\s+/g,'').toUpperCase().slice(0,6);
+    return `${clean}${Math.floor(1000 + Math.random()*9000)}`;
+  }
+
+  // Local app state
+  let myUser = null; // { id, ...fields } OR { admin:true }
+
+  // ---------- Splash ----------
+  const splash = el('splash'), appRoot = el('appRoot');
+  setTimeout(() => {
+    splash.classList.add('hidden');
+    setTimeout(()=> { splash.style.display='none'; appRoot.style.display='block'; }, 600);
+  }, 2400); // show 2.4s then hide
+
+  // ---------- UI helpers ----------
+  function showView(viewId){
+    // hide auth if logged out and showing other views
+    const views = ['profileView','transactionsView','referralsView','leaderboardView','adminView'];
+    views.forEach(v => { el(v).style.display = (v===viewId ? 'block' : 'none'); });
+    // hide authSection when logged in
+    el('authSection').style.display = myUser ? 'none' : 'block';
+
+    // set active tab
+    document.querySelectorAll('#navTabs .tab').forEach(t=>{
+      t.classList.toggle('active', t.dataset.view === viewId);
+    });
+  }
+
+  document.querySelectorAll('#navTabs .tab').forEach(tab=>{
+    tab.addEventListener('click', ()=> {
+      const view = tab.dataset.view;
+      // admin tab only visible to admin
+      if(view==='adminView' && (!myUser || !myUser.admin)) return;
+      showView(view);
+      if(view==='transactionsView') loadTransactions();
+      if(view==='leaderboardView') loadLeaderboards();
+      if(view==='referralsView') renderReferrals();
+    });
+  });
+
+  // ---------- Auth: Register & Login ----------
+  async function register(){
+    const name = el('regName').value.trim();
+    const number = el('regNumber').value.trim();
+    const pass = el('regPass').value.trim();
+    const referral = el('regReferral').value.trim();
+
+    if(!name || !number || !pass){ alert('Please fill all required fields'); return; }
+
+    // ensure unique name (simple check)
+    const usersCol = collection(db, 'users');
+    const q = query(usersCol, where('name','==', name));
+    const snap = await getDocs(q);
+    if(!snap.empty){ alert('User with that name already exists'); return; }
+
+    const refCode = genCode(name);
+    const joinDate = new Date().toLocaleString();
+    let referredBy = '';
+    let refCount = 0;
+
+    // If referral code is provided, find and increment refCount
+    if(referral){
+      const q2 = query(usersCol, where('refCode','==', referral));
+      const snap2 = await getDocs(q2);
+      if(!snap2.empty){
+        const refDoc = snap2.docs[0];
+        referredBy = refDoc.data().name || '';
+        const newRef = (refDoc.data().refCount || 0) + 1;
+        await updateDoc(doc(db,'users',refDoc.id), { refCount: newRef });
+      }
+    }
+
+    // create user doc
+    const userDoc = await addDoc(usersCol, { name, number, pass, balance: 0, refCode, refCount: 0, referredBy, joinDate });
+    alert('Account created. Please login.');
+    // quick clear fields
+    el('regName').value=''; el('regNumber').value=''; el('regPass').value=''; el('regReferral').value='';
+  }
+
+  async function login(){
+    const name = el('loginName').value.trim();
+    const pass = el('loginPass').value;
+
+    if(name === 'GODSENT' && pass === 'BOSS GODSENT'){
+      myUser = { admin:true };
+      setupAfterLogin();
+      return;
+    }
+
+    // lookup user by name & pass
+    const usersCol = collection(db,'users');
+    const q = query(usersCol, where('name','==', name), where('pass','==', pass));
+    const snap = await getDocs(q);
+    if(snap.empty){ alert('Invalid login'); return; }
+    const doc0 = snap.docs[0];
+    myUser = { id: doc0.id, ...doc0.data() };
+
+    setupAfterLogin();
+  }
+
+  // ---------- Setup after login ----------
+  function setupAfterLogin(){
+    // hide auth, show dashboard
+    el('logoutBtn').style.display='inline-block';
+    el('sideName').innerText = myUser.admin ? 'GODSENT' : (myUser.name || 'User');
+    el('sideRole').innerText = myUser.admin ? 'Administrator' : 'Member';
+    el('authSection').style.display = 'none';
+    el('inviteCard').style.display = myUser.admin ? 'none' : 'block';
+    el('adminTab').style.display = myUser.admin ? 'inline-block' : 'none';
+    el('adminView').style.display = myUser.admin ? 'block' : 'none';
+
+    // show default Profile
+    showView('profileView');
+
+    if(!myUser.admin){
+      // attach realtime snapshot to user doc so balance/refCount update live
+      const userDocRef = doc(db,'users', myUser.id);
+      onSnapshot(userDocRef, d=>{
+        const data = d.data();
+        myUser = { id: myUser.id, ...data };
+        refreshUI();
+      });
+    } else {
+      // admin: still refresh lists
+      refreshUI();
+    }
+
+    // initial load of leaderboards and admin list
+    loadLeaderboards();
+    if(myUser.admin) loadAdminUsers();
+  }
+
+  function logout(){
+    myUser = null;
+    // reset UI
+    el('logoutBtn').style.display='none';
+    el('sideName').innerText = 'Guest';
+    el('sideRole').innerText = 'Visitor';
+    el('sideBalance').innerText = currency(0);
+    el('quickRef').innerText = '—';
+    el('quickRefs').innerText = '0';
+    el('inviteCard').style.display = 'none';
+    el('adminTab').style.display = 'none';
+    el('authSection').style.display = 'block';
+    showView('profileView');
+  }
+
+  // ---------- UI refresh ----------
+  function refreshUI(){
+    if(!myUser) return;
+    // side
+    el('sideName').innerText = myUser.admin ? 'GODSENT' : myUser.name;
+    el('sideRole').innerText = myUser.admin ? 'Administrator' : 'Member';
+    el('sideBalance').innerText = currency(myUser.balance || 0);
+    el('quickRef').innerText = myUser.refCode || '—';
+    el('quickRefs').innerText = myUser.refCount || 0;
+    el('inviteInput').value = myUser.refCode || '';
+
+    // profile
+    el('userGreeting').innerText = myUser.admin ? 'Hello, GODSENT' : `Hello, ${myUser.name}`;
+    el('balanceLarge').innerText = currency(myUser.balance || 0);
+    el('profileNameText').innerText = myUser.name || '-';
+    el('profileNumberText').innerText = myUser.number || '-';
+    el('profileJoinText').innerText = myUser.joinDate || '-';
+    el('yourRefCode').innerText = myUser.refCode || '—';
+    el('yourRefCount').innerText = myUser.refCount || 0;
+
+    // invite card
+    if(!myUser.admin){
+      el('inviteCard').style.display = 'block';
+      el('inviteInput').value = myUser.refCode || '';
+      el('authSection').style.display = 'none';
+      el('logoutBtn').style.display = 'inline-block';
+    }
+  }
+
+  // ---------- Transactions (user view) ----------
+  async function loadTransactions(){
+    if(!myUser || myUser.admin) return;
+    // fetch transactions for the user
+    const txCol = collection(db, 'transactions');
+    const q = query(txCol, where('userId','==', myUser.id), orderBy('timestamp','desc'));
+    const snap = await getDocs(q);
+    const tbody = el('txTable');
+    tbody.innerHTML = '';
+    snap.docs.forEach(d=>{
+      const t = d.data();
+      const row = document.createElement('tr');
+      const typeBadge = `<span class="badge ${t.type === 'Credit' ? 'credit' : 'debit'}">${t.type}</span>`;
+      row.innerHTML = `<td>${t.timestamp}</td><td>${typeBadge}</td><td>${currency(t.amount)}</td><td>${currency(t.balanceAfter)}</td>`;
+      tbody.appendChild(row);
+    });
+  }
+
+  // ---------- Leaderboards ----------
+  async function loadLeaderboards(){
+    // fetch all users (small-scale). For large scale use server-side queries with limits.
+    const usersSnap = await getDocs(collection(db,'users'));
+    const users = usersSnap.docs.map(d=> ({ id:d.id, ...d.data() }) );
+
+    const topEarners = users.sort((a,b)=> (b.balance||0) - (a.balance||0)).slice(0,5);
+    const topRef = users.sort((a,b)=> (b.refCount||0) - (a.refCount||0)).slice(0,5);
+
+    const tbEarn = el('leaderEarners'); tbEarn.innerHTML = '';
+    topEarners.forEach((u,i)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>#${i+1}</td><td>${u.name}</td><td>${currency(u.balance||0)}</td>`;
+      tbEarn.appendChild(tr);
+    });
+
+    const tbRef = el('leaderReferrers'); tbRef.innerHTML = '';
+    topRef.forEach((u,i)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>#${i+1}</td><td>${u.name}</td><td>${u.refCount||0}</td>`;
+      tbRef.appendChild(tr);
+    });
+  }
+
+  function renderReferrals(){
+    if(!myUser || myUser.admin) return;
+    el('refCodeDisplay').innerText = myUser.refCode || '—';
+    el('refCountDisplay').innerText = myUser.refCount || 0;
+  }
+
+  // ---------- Admin: view users & credit/debit ----------
+  async function loadAdminUsers(){
+    const usersSnap = await getDocs(collection(db,'users'));
+    const users = usersSnap.docs.map(d => ({ id:d.id, ...d.data() }));
+    const tbody = el('adminUserTable'); tbody.innerHTML='';
+    let total=0;
+    users.forEach(u=>{
+      total += (u.balance || 0);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${u.name}</td>
+        <td>${u.number}</td>
+        <td>${currency(u.balance||0)}</td>
+        <td>${u.refCode || '-'}</td>
+        <td>${u.referredBy || '-'}</td>
+        <td>${u.refCount || 0}</td>
+        <td><input id="add_${u.id}" type="number" placeholder="Amount" style="width:90px"/><button class="small" onclick="adminCredit('${u.id}')">Credit</button></td>
+        <td><input id="sub_${u.id}" type="number" placeholder="Amount" style="width:90px"/><button class="small" onclick="adminDebit('${u.id}')">Debit</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+    el('totalDistributed').innerText = currency(total);
+  }
+
+  async function adminCredit(uid){
+    const val = parseFloat(el('add_'+uid).value);
+    if(isNaN(val) || val <= 0) return alert('Enter valid amount');
+    const userRef = doc(db,'users', uid);
+    const docSnap = await getDoc(userRef);
+    if(!docSnap.exists()) return alert('User not found');
+    const newBal = (docSnap.data().balance || 0) + val;
+    await updateDoc(userRef, { balance: newBal });
+    // write transaction
+    await addDoc(collection(db,'transactions'), {
+      userId: uid, type: 'Credit', amount: val, balanceAfter: newBal, timestamp: new Date().toLocaleString()
+    });
+    el('add_'+uid).value='';
+    await loadAdminUsers();
+  }
+
+  async function adminDebit(uid){
+    const val = parseFloat(el('sub_'+uid).value);
+    if(isNaN(val) || val <= 0) return alert('Enter valid amount');
+    const userRef = doc(db,'users', uid);
+    const docSnap = await getDoc(userRef);
+    if(!docSnap.exists()) return alert('User not found');
+    let newBal = (docSnap.data().balance || 0) - val;
+    if(newBal < 0) newBal = 0;
+    await updateDoc(userRef, { balance: newBal });
+    // write transaction
+    await addDoc(collection(db,'transactions'), {
+      userId: uid, type: 'Debit', amount: val, balanceAfter: newBal, timestamp: new Date().toLocaleString()
+    });
+    el('sub_'+uid).value='';
+    await loadAdminUsers();
+  }
+
+  // expose functions to window for buttons inline calls
+  window.register = register;
+  window.login = login;
+  window.logout = logout;
+  window.loadTransactions = loadTransactions;
+  window.loadLeaderboards = loadLeaderboards;
+  window.renderReferrals = renderReferrals;
+  window.adminCredit = adminCredit;
+  window.adminDebit = adminDebit;
+  window.loadAdminUsers = loadAdminUsers;
+
+  // copy invite to clipboard
+  window.copyInvite = () => {
+    if(!myUser || myUser.admin) return;
+    navigator.clipboard.writeText(myUser.refCode || '').then(()=> alert('Referral code copied'));
+  };
+
+  // small convenience: try to hide views until logged (start with auth visible)
+  showView('profileView');
+
+  // If you want: auto-check if previously logged in (you can implement token-based storage). For now, login persists only per session variable.
+</script>
+</body>
+  </html>
